@@ -502,22 +502,17 @@ class BDWidthMotionSensor:
     
             
     def cmd_query(self, gcmd):
-        # response = ""
-        # if "usb" == self.port:
-        #     self.usb.write('G00;'.encode())
-        #     response += self.usb.readline().decode('ascii').strip()
-        # elif "i2c" == self.port: 
-        #     response += self.read_register('_version', 15).decode('utf-8')
-        eventtime = self.reactor.monotonic()
-        self.extrude_factor_update_event(eventtime)   
-        
-      #  if self.lastFilamentWidthReading > 0:
-      #      response += (" Filament dia (measured mm): "
-      #                   + str(self.lastFilamentWidthReading)
-      #                   +" Motion:" + str(self.lastMotionReading))
-       # else:
-       #     response += " Filament NOT present,"
-        gcmd.respond_info("active:"+ self.is_active+", motion:"+str(self.lastMotionReading)+",width:"+str(self.lastFilamentWidthReading) )
+        # Report only. This used to call extrude_factor_update_event(), whose
+        # width_process() calls gcode.run_script("M221 ..."). run_script() takes
+        # the gcode mutex, which this G-code command already holds, so Klipper's
+        # G-code queue deadlocked as soon as the extruder passed the first queued
+        # width sample (sensor_to_nozzle_length). The width/motion processing
+        # still runs in the timer started by SET_BDWIDTH COMMAND=ENABLE.
+        self.Read_bdwidth()
+        gcmd.respond_info("active:%s, motion:%d,width:%s,total:%.1fmm"
+                          % (self.is_active, self.lastMotionReading,
+                             str(self.lastFilamentWidthReading),
+                             self.actual_total_move / self.linear_motion))
 
     def cmd_ClearFilamentArray(self, gcmd):
         self.filament_array = []
